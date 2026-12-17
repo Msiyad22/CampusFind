@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Item = require("../models/Item");
+const Claim = require("../models/Claim");
 const authenticateToken = require("../middleware/auth");
 const { uploadImage, deleteImage } = require("../services/cloudinary");
 const { uploadImage: parseImageUpload } = require("../middleware/imageUpload");
@@ -268,6 +269,7 @@ router.delete("/:id", async (req, res) => {
       await deleteImage(item.imagePublicId);
     }
     await item.deleteOne();
+    await Claim.deleteMany({ item: item._id });
     return res.status(200).json({ message: "Item report deleted" });
   } catch (error) {
     return respondWithError(res, error);

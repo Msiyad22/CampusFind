@@ -1209,6 +1209,113 @@
   background: #e8f3ed;
 }
 
+.form-success {
+  padding: 11px 13px;
+  border: 1px solid #c4e2d2;
+  border-radius: 8px;
+  color: #3f765f;
+  background: #effaf3;
+  font-size: 12px;
+}
+
+.claim-panel {
+  margin-bottom: 24px;
+}
+
+.claim-form {
+  display: grid;
+  gap: 14px;
+}
+
+.claim-form-intro,
+.claim-card-meta,
+.claimant-name {
+  margin: 0;
+  color: #858490;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.claim-description-field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e8e7eb;
+  border-radius: 9px;
+  outline: none;
+  resize: vertical;
+  color: #353541;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.claim-description-field textarea:focus {
+  border-color: #8981ca;
+  box-shadow: 0 0 0 3px rgba(137, 129, 202, 0.13);
+}
+
+.claim-form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.claim-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.claim-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #eeecf0;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.claim-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.claim-card-heading h2 {
+  margin: 7px 0 0;
+  color: #343542;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+.claim-status {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.claim-status.pending { color: #9b753e; background: #fbf3e5; }
+.claim-status.approved { color: #4e6790; background: #e9effa; }
+.claim-status.rejected { color: #a63e39; background: #fff0ee; }
+.claim-status.returned { color: #548073; background: #e8f3ed; }
+
+.claim-details {
+  padding-top: 12px;
+  border-top: 1px solid #f0eef2;
+  color: #555666;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.claim-details p {
+  margin: 5px 0 0;
+  color: #858490;
+}
+
 .item-card-content h2 {
   margin: 13px 0 6px;
   color: #343542;

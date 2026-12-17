@@ -58,4 +58,12 @@ The frontend provides protected pages at `/items`, `/report/lost`, `/report/foun
 
 For image upload support, add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to the ignored `server/.env`. Keep these values private; they are used only by the backend and are not exposed to the client. `.env.example` contains placeholder values only. If any Cloudinary setting is absent, image upload requests return a configuration error while item reports without images continue to work.
 
+## Claim and return management
+
+Authenticated users can claim open found reports from `/items` by providing ownership verification details. Claims are available at `/my-claims`; reporters can review claims for their found reports at `/received-claims`. Claims move through `Pending`, `Approved`, `Rejected`, and `Returned`. Only the item reporter can approve, reject, or mark a claim returned. Completing a return changes the item status to `Resolved`, and the API prevents duplicate claims, self-claims, and multiple approved claims for one item.
+
+Claim API endpoints are mounted under `/api/claims`: `POST /`, `GET /mine`, `GET /received`, and reporter-only `PATCH /:id/approve`, `PATCH /:id/reject`, and `PATCH /:id/return`.
+
 To run the backend integration tests against the configured MongoDB and Cloudinary, run `node server/tests/items-api.integration.js`. It creates uniquely marked temporary test users, item reports and (when Cloudinary is configured) images, tests search, filters, ownership, CRUD, upload constraints and image operations, and removes its temporary records/assets before exiting. It prints test outcomes only, never credentials or tokens.
+
+Run `node server/tests/claims-api.integration.js` for the claim workflow and authorization coverage, or run `npm --prefix server test` to run both backend integration suites.

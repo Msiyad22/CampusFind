@@ -7,6 +7,8 @@ const links = [
   { to: "/report/lost", label: "Report lost" },
   { to: "/report/found", label: "Report found" },
   { to: "/my-reports", label: "My reports" },
+  { to: "/my-claims", label: "My claims" },
+  { to: "/received-claims", label: "Received claims" },
 ];
 
 export default function ItemLayout({ children }) {

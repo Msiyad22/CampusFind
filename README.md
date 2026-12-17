@@ -1,5 +1,17 @@
 # CampusFind
 
+## Frontend authentication
+
+The React client provides registration at `/register`, login at `/login`, and a protected dashboard at `/dashboard`. It uses the existing backend endpoints at `http://localhost:5000/api/auth` and stores the JWT in tab-scoped `sessionStorage`.
+
+Start the backend from `server` with `node --watch index.js`, then in another terminal start the client:
+
+```powershell
+npm --prefix client run dev
+```
+
+Open the Vite URL shown in the terminal. Register a new account to reach the dashboard, refresh `/dashboard` to verify the current session is restored through `/api/auth/me`, then log out to return to login. Visiting `/dashboard` while logged out redirects to `/login`; log in with the account just created to return to the dashboard. The frontend displays validation, request progress, and API error messages without displaying credentials or tokens.
+
 ## Backend authentication
 
 The Express API exposes registration, login, and a protected current-user endpoint under `/api/auth`. Passwords are stored as bcrypt hashes. Successful registration and login return a JWT that expires after one hour; neither the password nor its hash is returned.

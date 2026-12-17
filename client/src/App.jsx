@@ -1,25 +1,44 @@
-import { useState, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import "./App.css";
+import { AuthProvider } from "./auth/AuthContext";
+import useAuth from "./auth/useAuth";
+import ProtectedRoute from "./auth/ProtectedRoute";
+import DashboardPage from "./pages/DashboardPage";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 
-function App() {
-  const [message, setMessage] = useState("Connecting...");
-
-  useEffect(() => {
-    fetch("http://localhost:5000")
-      .then((response) => {
-        if (!response.ok) throw new Error("Request failed");
-        return response.text();
-      })
-      .then((data) => setMessage(data))
-      .catch(() => setMessage("Backend connection failed"));
-  }, []);
-
-  return (
-    <div style={{ textAlign: "center", padding: "50px" }}>
-      <h1>CampusFind</h1>
-      <h2>Welcome to CampusFind</h2>
-      <p>{message}</p>
-    </div>
-  );
+function HomeRedirect() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <main className="loading-screen" aria-live="polite">
+        <span className="loading-spinner" aria-hidden="true" />
+        <p>Loading CampusFind…</p>
+      </main>
+    );
+  }
+  return <Navigate to={user ? "/dashboard" : "/login"} replace />;
 }
 
-export default App;
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<HomeRedirect />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

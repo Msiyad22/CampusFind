@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import ItemCard from "../components/ItemCard";
+import ClaimForm from "../components/ClaimForm";
 import ItemLayout from "../components/ItemLayout";
 import useAuth from "../auth/useAuth";
 import { ITEM_CATEGORIES } from "../lib/itemConstants";
 import { listItems } from "../lib/itemsApi";
+import { createClaim } from "../lib/claimsApi";
 
 function reportsReducer(state, action) {
   switch (action.type) {
@@ -19,7 +21,7 @@ function reportsReducer(state, action) {
 }
 
 export default function BrowseItemsPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [reports, dispatch] = useReducer(reportsReducer, {
     items: [],
     isLoading: true,
@@ -27,6 +29,10 @@ export default function BrowseItemsPage() {
   });
   const [filters, setFilters] = useState({ q: "", category: "", location: "", type: "", status: "", sort: "newest" });
   const [appliedFilters, setAppliedFilters] = useState(filters);
+  const [claimItem, setClaimItem] = useState(null);
+  const [claimError, setClaimError] = useState("");
+  const [claimSuccess, setClaimSuccess] = useState("");
+  const [isSubmittingClaim, setIsSubmittingClaim] = useState(false);
 
   const loadItems = useCallback(async () => {
     try {
@@ -56,6 +62,20 @@ export default function BrowseItemsPage() {
     dispatch({ type: "loading" });
     setFilters(empty);
     setAppliedFilters(empty);
+  }
+
+  async function submitClaim(ownershipDescription) {
+    setIsSubmittingClaim(true);
+    setClaimError("");
+    try {
+      await createClaim(token, claimItem._id, ownershipDescription);
+      setClaimItem(null);
+      setClaimSuccess("Your claim was submitted for review.");
+    } catch (error) {
+      setClaimError(error.message);
+    } finally {
+      setIsSubmittingClaim(false);
+    }
   }
 
   return (
@@ -109,15 +129,21 @@ export default function BrowseItemsPage() {
           <button type="button" className="item-button item-button-secondary" onClick={clearFilters}>Clear Filters</button>
         </div>
       </form>
+      {claimSuccess && <div className="form-success" role="status">{claimSuccess}</div>}
       <div className="items-results-heading">
         <h2>Recent reports</h2>
         {!reports.isLoading && <span>{reports.items.length} {reports.items.length === 1 ? "report" : "reports"}</span>}
       </div>
+      {claimItem && <section className="items-panel claim-panel"><ClaimForm item={claimItem} isSubmitting={isSubmittingClaim} error={claimError} onSubmit={submitClaim} onCancel={() => { setClaimItem(null); setClaimError(""); }} /></section>}
       {reports.error && <div className="form-alert" role="alert">{reports.error}</div>}
       {reports.isLoading ? (
         <div className="items-state"><span className="loading-spinner" /><p>Finding reports…</p></div>
       ) : reports.items.length ? (
-        <div className="item-card-grid">{reports.items.map((item) => <ItemCard item={item} key={item._id} />)}</div>
+        <div className="item-card-grid">{reports.items.map((item) => {
+          const isReporter = item.reportedBy?._id === user?.id || item.reportedBy?._id === user?._id;
+          const canClaim = item.reportType === "Found" && item.status === "Open" && !isReporter;
+          return <ItemCard item={item} key={item._id} actions={canClaim ? <button className="item-button item-button-primary" type="button" onClick={() => { setClaimItem(item); setClaimError(""); setClaimSuccess(""); }}>Claim item</button> : null} />;
+        })}</div>
       ) : !reports.error ? (
         <div className="items-state empty-state"><span aria-hidden="true">⌕</span><h2>No reports found</h2><p>Try a different search, or clear some filters.</p></div>
       ) : null}

@@ -9,6 +9,8 @@ import LoginPage from "./pages/LoginPage";
 import MyReportsPage from "./pages/MyReportsPage";
 import RegisterPage from "./pages/RegisterPage";
 import ReportItemPage from "./pages/ReportItemPage";
+import MyClaimsPage from "./pages/MyClaimsPage";
+import ReceivedClaimsPage from "./pages/ReceivedClaimsPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -63,6 +65,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/my-claims" element={<ProtectedRoute><MyClaimsPage /></ProtectedRoute>} />
+          <Route path="/received-claims" element={<ProtectedRoute><ReceivedClaimsPage /></ProtectedRoute>} />
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </AuthProvider>

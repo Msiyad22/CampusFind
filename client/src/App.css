@@ -1066,10 +1066,14 @@
 
 .item-filter-form {
   display: grid;
-  grid-template-columns: minmax(210px, 1.5fr) repeat(3, minmax(125px, 0.8fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 13px;
   padding: 18px;
+}
+
+.item-filter-form .search-field {
+  grid-column: span 2;
 }
 
 .item-filter-form .item-field {
@@ -1083,7 +1087,8 @@
 }
 
 .filter-actions {
-  justify-content: flex-start;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
 }
 
 .items-results-heading {

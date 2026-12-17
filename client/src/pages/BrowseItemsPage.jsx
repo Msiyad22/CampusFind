@@ -25,7 +25,7 @@ export default function BrowseItemsPage() {
     isLoading: true,
     error: "",
   });
-  const [filters, setFilters] = useState({ q: "", category: "", type: "", status: "" });
+  const [filters, setFilters] = useState({ q: "", category: "", location: "", type: "", status: "", sort: "newest" });
   const [appliedFilters, setAppliedFilters] = useState(filters);
 
   const loadItems = useCallback(async () => {
@@ -52,7 +52,7 @@ export default function BrowseItemsPage() {
   }
 
   function clearFilters() {
-    const empty = { q: "", category: "", type: "", status: "" };
+    const empty = { q: "", category: "", location: "", type: "", status: "", sort: "newest" };
     dispatch({ type: "loading" });
     setFilters(empty);
     setAppliedFilters(empty);
@@ -68,7 +68,7 @@ export default function BrowseItemsPage() {
       <form className="items-panel item-filter-form" onSubmit={submitFilters}>
         <label className="item-field search-field">
           <span>Search reports</span>
-          <input name="q" value={filters.q} onChange={updateFilter} maxLength={100} placeholder="Try an item, detail, or location" />
+          <input name="q" value={filters.q} onChange={updateFilter} maxLength={100} placeholder="Search item names or descriptions" />
         </label>
         <label className="item-field">
           <span>Category</span>
@@ -76,6 +76,10 @@ export default function BrowseItemsPage() {
             <option value="">All categories</option>
             {ITEM_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
+        </label>
+        <label className="item-field">
+          <span>Location</span>
+          <input name="location" value={filters.location} onChange={updateFilter} maxLength={200} placeholder="Campus location" />
         </label>
         <label className="item-field">
           <span>Type</span>
@@ -93,9 +97,16 @@ export default function BrowseItemsPage() {
             <option value="Resolved">Resolved</option>
           </select>
         </label>
+        <label className="item-field">
+          <span>Sort by</span>
+          <select name="sort" value={filters.sort} onChange={updateFilter}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
         <div className="filter-actions">
           <button type="submit" className="item-button item-button-primary">Search</button>
-          <button type="button" className="item-button item-button-secondary" onClick={clearFilters}>Clear</button>
+          <button type="button" className="item-button item-button-secondary" onClick={clearFilters}>Clear Filters</button>
         </div>
       </form>
       <div className="items-results-heading">

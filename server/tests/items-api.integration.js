@@ -147,8 +147,74 @@ async function main() {
   const search = await request(`/?q=${encodeURIComponent(testMarker)}`, { token: ownerToken });
   assertTest("Search reports", search.status === 200 && search.data.items?.some((item) => item._id === itemId), `HTTP ${search.status}`);
 
-  const filtered = await request("/?category=Electronics&type=Lost&status=Open", { token: ownerToken });
-  assertTest("Filter by category, type and status", filtered.status === 200 && filtered.data.items?.some((item) => item._id === itemId), `HTTP ${filtered.status}`);
+  const companionReports = [
+    {
+      ...report,
+      itemName: `CampusFind backpack ${testMarker}`,
+      description: `A blue backpack ${testMarker}`,
+      category: "Bags",
+      reportType: "Found",
+      campusLocation: "North Hall Annex",
+    },
+    {
+      ...report,
+      itemName: `CampusFind textbook ${testMarker}`,
+      description: `A chemistry text ${testMarker}`,
+      category: "Books",
+      reportType: "Found",
+      campusLocation: "South Library",
+    },
+  ];
+  const companionIds = [];
+  for (const companion of companionReports) {
+    const response = await request("/", { method: "POST", token: ownerToken, body: companion });
+    if (response.data.item?._id) companionIds.push(response.data.item._id);
+  }
+  assertTest("Create search/filter fixtures", companionIds.length === companionReports.length, `${companionIds.length} reports created`);
+  const resolvedFixture = companionIds[1]
+    ? await request(`/${companionIds[1]}`, { method: "PATCH", token: ownerToken, body: { status: "Resolved" } })
+    : { status: 0 };
+  assertTest("Prepare resolved filter fixture", resolvedFixture.status === 200, `HTTP ${resolvedFixture.status}`);
+  const allFixtureIds = [itemId, ...companionIds];
+  const fixtureItems = (data) => (data.items || []).filter((item) => allFixtureIds.includes(item._id));
+  const matchingFixtures = (data) => allFixtureIds.every((id) => data.items?.some((item) => item._id === id));
+
+  const nameSearch = await request(`/?q=${encodeURIComponent("WALLET")}`, { token: ownerToken });
+  assertTest("Case-insensitive search matches item name", nameSearch.status === 200 && fixtureItems(nameSearch.data).length === 1 && nameSearch.data.items?.some((item) => item._id === itemId), `HTTP ${nameSearch.status}`);
+  const descriptionSearch = await request(`/?q=${encodeURIComponent("TEMPORARY INTEGRATION")}`, { token: ownerToken });
+  assertTest("Case-insensitive search matches description", descriptionSearch.status === 200 && fixtureItems(descriptionSearch.data).length === 1 && descriptionSearch.data.items?.some((item) => item._id === itemId), `HTTP ${descriptionSearch.status}`);
+  const locationNotTextSearch = await request(`/?q=${encodeURIComponent("North Hall Annex")}`, { token: ownerToken });
+  assertTest("Text search excludes location field", locationNotTextSearch.status === 200 && !locationNotTextSearch.data.items?.some((item) => companionIds.includes(item._id)), `HTTP ${locationNotTextSearch.status}`);
+
+  const categoryFilter = await request("/?category=Electronics", { token: ownerToken });
+  assertTest("Filter by category", categoryFilter.status === 200 && fixtureItems(categoryFilter.data).length === 1 && categoryFilter.data.items?.some((item) => item._id === itemId), `HTTP ${categoryFilter.status}`);
+  const locationFilter = await request(`/?location=${encodeURIComponent("nOrTh hAlL")}`, { token: ownerToken });
+  assertTest("Case-insensitive partial location filter", locationFilter.status === 200 && fixtureItems(locationFilter.data).length === 1 && locationFilter.data.items?.some((item) => item._id === companionIds[0]), `HTTP ${locationFilter.status}`);
+  const typeFilter = await request("/?type=Lost", { token: ownerToken });
+  assertTest("Filter by report type", typeFilter.status === 200 && fixtureItems(typeFilter.data).length === 1 && typeFilter.data.items?.some((item) => item._id === itemId), `HTTP ${typeFilter.status}`);
+  const statusFilter = await request("/?status=Open", { token: ownerToken });
+  const resolvedFilter = await request("/?status=Resolved", { token: ownerToken });
+  assertTest("Filter by open status", statusFilter.status === 200 && fixtureItems(statusFilter.data).length === 2 && !statusFilter.data.items?.some((item) => item._id === companionIds[1]), `HTTP ${statusFilter.status}`);
+  assertTest("Filter by resolved status", resolvedFilter.status === 200 && fixtureItems(resolvedFilter.data).length === 1 && resolvedFilter.data.items?.some((item) => item._id === companionIds[1]), `HTTP ${resolvedFilter.status}`);
+
+  const filtered = await request(
+    `/?${new URLSearchParams({ q: "wallet", category: "Electronics", location: "test library", type: "Lost", status: "Open", sort: "oldest" })}`,
+    { token: ownerToken }
+  );
+  assertTest("Combine search and all filters", filtered.status === 200 && filtered.data.items?.length === 1 && filtered.data.items[0]._id === itemId, `HTTP ${filtered.status}`);
+  const unfiltered = await request("/", { token: ownerToken });
+  assertTest("Clear filters returns all fixtures", unfiltered.status === 200 && matchingFixtures(unfiltered.data), `HTTP ${unfiltered.status}`);
+
+  const newest = await request("/?sort=newest", { token: ownerToken });
+  const oldest = await request("/?sort=oldest", { token: ownerToken });
+  assertTest("Sort reports newest first", newest.status === 200 && newest.data.items?.findIndex((item) => item._id === companionIds[1]) < newest.data.items?.findIndex((item) => item._id === itemId), `HTTP ${newest.status}`);
+  assertTest("Sort reports oldest first", oldest.status === 200 && oldest.data.items?.findIndex((item) => item._id === itemId) < oldest.data.items?.findIndex((item) => item._id === companionIds[1]), `HTTP ${oldest.status}`);
+  const invalidSort = await request("/?sort=recent", { token: ownerToken });
+  assertTest("Reject invalid sort value", invalidSort.status === 400, `HTTP ${invalidSort.status}`);
+  const invalidQueryShape = await request("/?type=Lost&type=Found", { token: ownerToken });
+  assertTest("Reject repeated query parameter values", invalidQueryShape.status === 400, `HTTP ${invalidQueryShape.status}`);
+  const longLocation = await request(`/?location=${"x".repeat(201)}`, { token: ownerToken });
+  assertTest("Reject overlong location filter", longLocation.status === 400, `HTTP ${longLocation.status}`);
 
   const updated = await request(`/${itemId}`, {
     method: "PATCH",

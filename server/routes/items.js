@@ -16,7 +16,7 @@ const editableFields = [
   "imageUrl",
   "status",
 ];
-const allowedFilters = new Set(["category", "type", "status", "q"]);
+const allowedFilters = new Set(["category", "location", "type", "status", "sort", "q"]);
 
 function isValidObjectId(id) {
   return mongoose.isValidObjectId(id);
@@ -99,16 +99,30 @@ router.get("/", async (req, res) => {
     return res.status(400).json({ message: `Unsupported filter: ${unknownFilters[0]}` });
   }
 
+  const queryValues = ["category", "location", "type", "status", "sort", "q"];
+  if (queryValues.some((key) => req.query[key] !== undefined && typeof req.query[key] !== "string")) {
+    return res.status(400).json({ message: "Search and filter parameters must be single values" });
+  }
+
   const filter = {};
   if (req.query.category) filter.category = req.query.category;
   if (req.query.type) filter.reportType = req.query.type;
   if (req.query.status) filter.status = req.query.status;
+  if (req.query.location !== undefined && req.query.location.trim().length > 200) {
+    return res.status(400).json({ message: "Location filter must be at most 200 characters" });
+  }
   if (
     (filter.category && !Item.categories.includes(filter.category)) ||
     (filter.reportType && !["Lost", "Found"].includes(filter.reportType)) ||
-    (filter.status && !["Open", "Resolved"].includes(filter.status))
+    (filter.status && !["Open", "Resolved"].includes(filter.status)) ||
+    (req.query.sort && !["newest", "oldest"].includes(req.query.sort))
   ) {
-    return res.status(400).json({ message: "Invalid item filter value" });
+    return res.status(400).json({ message: "Invalid item filter or sort value" });
+  }
+  const location = req.query.location?.trim();
+  if (location) {
+    const escaped = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.campusLocation = new RegExp(escaped, "i");
   }
   if (req.query.q !== undefined) {
     if (typeof req.query.q !== "string" || req.query.q.trim().length > 100) {
@@ -121,15 +135,15 @@ router.get("/", async (req, res) => {
       filter.$or = [
         { itemName: pattern },
         { description: pattern },
-        { campusLocation: pattern },
       ];
     }
   }
 
   try {
+    const sortDirection = req.query.sort === "oldest" ? 1 : -1;
     const items = await Item.find(filter)
       .populate("reportedBy", "name")
-      .sort({ incidentDate: -1, createdAt: -1 });
+      .sort({ createdAt: sortDirection, _id: sortDirection });
     return res.status(200).json({ items });
   } catch (error) {
     return respondWithError(res, error);

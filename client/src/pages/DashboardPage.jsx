@@ -67,6 +67,19 @@ export default function DashboardPage() {
           <div><h2>You’re signed in and ready</h2><p>Account: {user?.email}</p></div>
           <span className="summary-role">{user?.role || "student"}</span>
         </section>
+        <section className="dashboard-item-links" aria-label="Lost and found">
+          <div>
+            <span className="eyebrow">LOST &amp; FOUND</span>
+            <h2>Need a hand finding something?</h2>
+            <p>Browse campus reports or share what you lost or found.</p>
+          </div>
+          <div className="dashboard-item-actions">
+            <Link className="item-button item-button-secondary" to="/items">Browse items</Link>
+            <Link className="item-button item-button-primary" to="/report/lost">Report lost</Link>
+            <Link className="item-button item-button-secondary" to="/report/found">Report found</Link>
+            <Link className="dashboard-reports-link" to="/my-reports">Manage my reports →</Link>
+          </div>
+        </section>
       </section>
       <footer className="dashboard-footer"><span>CampusFind</span><span>Find your place on campus.</span></footer>
     </main>

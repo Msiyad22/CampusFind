@@ -4,8 +4,11 @@ import { AuthProvider } from "./auth/AuthContext";
 import useAuth from "./auth/useAuth";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
+import BrowseItemsPage from "./pages/BrowseItemsPage";
 import LoginPage from "./pages/LoginPage";
+import MyReportsPage from "./pages/MyReportsPage";
 import RegisterPage from "./pages/RegisterPage";
+import ReportItemPage from "./pages/ReportItemPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -33,6 +36,30 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/items"
+            element={
+              <ProtectedRoute>
+                <BrowseItemsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/report/:type"
+            element={
+              <ProtectedRoute>
+                <ReportItemPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-reports"
+            element={
+              <ProtectedRoute>
+                <MyReportsPage />
               </ProtectedRoute>
             }
           />

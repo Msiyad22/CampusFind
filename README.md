@@ -49,3 +49,11 @@ curl.exe -i http://localhost:5000/api/auth/me -H "Authorization: Bearer <token>"
 ```
 
 The current-user endpoint returns `200` without password data for a valid token; a missing, invalid, or expired token returns `401`.
+
+## Lost and found reports
+
+The authenticated item API is mounted at `/api/items`. `POST /api/items` creates a report, `GET /api/items` lists reports (optional `q`, `category`, `type`, and `status` query filters), `GET /api/items/mine` lists the signed-in user's reports, and `GET /api/items/:id` reads a report. Owners can edit with `PATCH /api/items/:id` and delete with `DELETE /api/items/:id`; non-owners cannot mutate reports. Requests must include the same `Authorization: Bearer <token>` header used by authentication.
+
+The frontend provides protected pages at `/items`, `/report/lost`, `/report/found`, and `/my-reports`, linked from the dashboard. Reports include an item name, description, category, lost/found type, campus location, incident date, optional HTTP(S) image URL, and open/resolved status. Image upload is not part of this module; the form accepts an optional image URL.
+
+To run the backend integration tests against the configured MongoDB, run `node server/tests/items-api.integration.js`. It creates uniquely marked temporary test users and item reports, tests search, filters, ownership, CRUD, and unauthorized access, and removes its temporary records before exiting. It prints only test outcomes and does not print credentials or tokens.

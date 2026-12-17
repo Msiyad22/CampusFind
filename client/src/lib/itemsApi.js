@@ -7,9 +7,9 @@ async function request(path, token, { method = "GET", body } = {}) {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     });
   } catch {
     throw new Error("Unable to reach CampusFind. Check that the backend is running and try again.");
@@ -36,13 +36,31 @@ export function listMyItems(token) {
 }
 
 export function createItem(token, item) {
-  return request("/", token, { method: "POST", body: item });
+  return request("/", token, { method: "POST", body: toFormData(item) });
 }
 
 export function updateItem(token, id, updates) {
-  return request(`/${encodeURIComponent(id)}`, token, { method: "PATCH", body: updates });
+  return request(`/${encodeURIComponent(id)}`, token, { method: "PATCH", body: toFormData(updates) });
 }
 
 export function deleteItem(token, id) {
   return request(`/${encodeURIComponent(id)}`, token, { method: "DELETE" });
+}
+
+export function removeItemImage(token, id) {
+  return request(`/${encodeURIComponent(id)}/image`, token, { method: "DELETE" });
+}
+
+function toFormData(values) {
+  const formData = new FormData();
+  Object.entries(values).forEach(([key, value]) => {
+    if (value === undefined || value === null || key === "imageUrl") return;
+    if (key === "imageFile") {
+      if (value instanceof File) formData.append("image", value);
+      return;
+    }
+    if (key === "removeImage") return;
+    formData.append(key, String(value));
+  });
+  return formData;
 }

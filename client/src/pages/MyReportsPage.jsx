@@ -3,7 +3,7 @@ import ItemCard from "../components/ItemCard";
 import ItemLayout from "../components/ItemLayout";
 import ItemReportForm from "../components/ItemReportForm";
 import useAuth from "../auth/useAuth";
-import { deleteItem, listMyItems, updateItem } from "../lib/itemsApi";
+import { deleteItem, listMyItems, removeItemImage, updateItem } from "../lib/itemsApi";
 
 function reportsReducer(state, action) {
   switch (action.type) {
@@ -49,12 +49,17 @@ export default function MyReportsPage() {
     setIsSaving(true);
     try {
       const result = await updateItem(token, editingItem._id, values);
+      if (values.removeImage && !values.imageFile) {
+        await removeItemImage(token, editingItem._id);
+        result.item.imageUrl = undefined;
+      }
       dispatch({
         type: "replace",
         items: reports.items.map((item) => item._id === editingItem._id ? result.item : item),
       });
       setEditingItem(null);
     } catch (requestError) {
+      await loadItems();
       dispatch({ type: "error", error: requestError.message });
     } finally {
       setIsSaving(false);
@@ -85,6 +90,7 @@ export default function MyReportsPage() {
         <section className="items-panel edit-report-panel">
           <div className="items-results-heading"><h2>Edit report</h2></div>
           <ItemReportForm
+            key={editingItem._id}
             initialItem={editingItem}
             submitLabel="Save changes"
             isSubmitting={isSaving}

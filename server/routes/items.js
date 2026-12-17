@@ -2,6 +2,8 @@ const express = require("express");
 const mongoose = require("mongoose");
 const Item = require("../models/Item");
 const authenticateToken = require("../middleware/auth");
+const { uploadImage, deleteImage } = require("../services/cloudinary");
+const { uploadImage: parseImageUpload } = require("../middleware/imageUpload");
 
 const router = express.Router();
 const editableFields = [
@@ -24,6 +26,12 @@ function respondWithError(res, error) {
   if (error.name === "ValidationError" || error.name === "CastError") {
     return res.status(400).json({ message: error.message });
   }
+  if (error.code === "CLOUDINARY_NOT_CONFIGURED") {
+    return res.status(503).json({ message: "Image uploads are not configured" });
+  }
+  if (error.code === "CLOUDINARY_UPLOAD_FAILED" || error.code === "CLOUDINARY_DELETE_FAILED") {
+    return res.status(502).json({ message: error.message });
+  }
   return res.status(500).json({ message: "Unable to process item report" });
 }
 
@@ -37,9 +45,17 @@ function getEditableBody(body) {
 
 router.use(authenticateToken);
 
-router.post("/", async (req, res) => {
+router.post("/", parseImageUpload, async (req, res) => {
   const { itemName, description, category, reportType, campusLocation, incidentDate, imageUrl } = req.body || {};
+  let uploadedImage;
+  let reportSaved = false;
   try {
+    if (req.body?.imagePublicId) {
+      return res.status(400).json({ message: "Image public ID is managed by the server" });
+    }
+    if (req.file) {
+      uploadedImage = await uploadImage(req.file.buffer, req.imageFormat);
+    }
     const item = await Item.create({
       itemName,
       description,
@@ -47,12 +63,21 @@ router.post("/", async (req, res) => {
       reportType,
       campusLocation,
       incidentDate,
-      imageUrl,
+      imageUrl: uploadedImage?.secureUrl || imageUrl,
+      imagePublicId: uploadedImage?.publicId,
       reportedBy: req.user.id,
     });
+    reportSaved = true;
     const populatedItem = await item.populate("reportedBy", "name");
     return res.status(201).json({ item: populatedItem });
   } catch (error) {
+    if (uploadedImage && !reportSaved) {
+      try {
+        await deleteImage(uploadedImage.publicId);
+      } catch {
+        return res.status(500).json({ message: "Unable to save report or clean up its uploaded image" });
+      }
+    }
     return respondWithError(res, error);
   }
 });
@@ -124,28 +149,90 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-router.patch("/:id", async (req, res) => {
+async function ensureReportOwner(req, res, next) {
   if (!isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: "Invalid item report ID" });
   }
+  try {
+    const item = await Item.findOne({ _id: req.params.id, reportedBy: req.user.id }).select("+imagePublicId");
+    if (!item) {
+      const exists = await Item.exists({ _id: req.params.id });
+      return exists
+        ? res.status(403).json({ message: "You can only modify your own reports" })
+        : res.status(404).json({ message: "Item report not found" });
+    }
+    req.itemReport = item;
+    return next();
+  } catch (error) {
+    return respondWithError(res, error);
+  }
+}
+
+router.patch("/:id", ensureReportOwner, parseImageUpload, async (req, res) => {
   const updates = getEditableBody(req.body || {});
-  if (!Object.keys(updates).length) {
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, "imagePublicId")) {
+    return res.status(400).json({ message: "Image public ID is managed by the server" });
+  }
+  if (!Object.keys(updates).length && !req.file) {
     return res.status(400).json({ message: "At least one editable field is required" });
   }
 
+  let uploadedImage;
+  let reportSaved = false;
   try {
+    if (req.file) {
+      uploadedImage = await uploadImage(req.file.buffer, req.imageFormat);
+      updates.imageUrl = uploadedImage.secureUrl;
+      updates.imagePublicId = uploadedImage.publicId;
+    }
     const item = await Item.findOneAndUpdate(
       { _id: req.params.id, reportedBy: req.user.id },
       { $set: updates },
       { returnDocument: "after", runValidators: true }
-    ).populate("reportedBy", "name");
+    );
     if (!item) {
-      const exists = await Item.exists({ _id: req.params.id });
-      return exists
-        ? res.status(403).json({ message: "You can only update your own reports" })
-        : res.status(404).json({ message: "Item report not found" });
+      if (uploadedImage) await deleteImage(uploadedImage.publicId);
+      return res.status(404).json({ message: "Item report not found" });
+    }
+    reportSaved = true;
+    await item.populate("reportedBy", "name");
+    if (uploadedImage && req.itemReport.imagePublicId) {
+      try {
+        await deleteImage(req.itemReport.imagePublicId);
+      } catch {
+        return res.status(502).json({ message: "Report updated, but its previous image could not be removed" });
+      }
+    } else if (updates.imageUrl && !req.file && req.itemReport.imagePublicId) {
+      try {
+        await deleteImage(req.itemReport.imagePublicId);
+      } catch {
+        return res.status(502).json({ message: "Report updated, but its previous image could not be removed" });
+      }
+      await Item.updateOne({ _id: req.params.id }, { $unset: { imagePublicId: 1 } });
     }
     return res.status(200).json({ item });
+  } catch (error) {
+    if (uploadedImage && !reportSaved) {
+      try {
+        await deleteImage(uploadedImage.publicId);
+      } catch {
+        return res.status(500).json({ message: "Unable to save report or clean up its uploaded image" });
+      }
+    }
+    return respondWithError(res, error);
+  }
+});
+
+router.delete("/:id/image", ensureReportOwner, async (req, res) => {
+  try {
+    if (req.itemReport.imagePublicId) {
+      await deleteImage(req.itemReport.imagePublicId);
+    }
+    await Item.updateOne(
+      { _id: req.itemReport._id, reportedBy: req.user.id },
+      { $unset: { imageUrl: 1, imagePublicId: 1 } }
+    );
+    return res.status(200).json({ message: "Report image removed" });
   } catch (error) {
     return respondWithError(res, error);
   }
@@ -156,13 +243,17 @@ router.delete("/:id", async (req, res) => {
     return res.status(400).json({ message: "Invalid item report ID" });
   }
   try {
-    const item = await Item.findOneAndDelete({ _id: req.params.id, reportedBy: req.user.id });
+    const item = await Item.findOne({ _id: req.params.id, reportedBy: req.user.id }).select("+imagePublicId");
     if (!item) {
       const exists = await Item.exists({ _id: req.params.id });
       return exists
         ? res.status(403).json({ message: "You can only delete your own reports" })
         : res.status(404).json({ message: "Item report not found" });
     }
+    if (item.imagePublicId) {
+      await deleteImage(item.imagePublicId);
+    }
+    await item.deleteOne();
     return res.status(200).json({ message: "Item report deleted" });
   } catch (error) {
     return respondWithError(res, error);

@@ -12,6 +12,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Item = require("../models/Item");
 const itemRoutes = require("../routes/items");
+const { deleteImage } = require("../services/cloudinary");
 
 const testMarker = `campusfind-item-test-${crypto.randomUUID()}`;
 const secret = process.env.JWT_SECRET;
@@ -47,6 +48,20 @@ async function request(pathname, { method = "GET", token, body } = {}) {
   return { status: response.status, data };
 }
 
+async function requestImage(pathname, { method = "PATCH", token, filename = "test.png", type = "image/png", bytes, fields = {} } = {}) {
+  const form = new FormData();
+  Object.entries(fields).forEach(([key, value]) => form.append(key, String(value)));
+  form.append("image", new Blob([bytes], { type }), filename);
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/items${pathname}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+}
+
 async function closeServer() {
   if (!server) return;
   await new Promise((resolve) => server.close(resolve));
@@ -74,6 +89,11 @@ async function main() {
     password: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10),
   });
   testUserIds.push(otherOwner._id);
+  const cloudinaryConfigured = Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  );
 
   const app = express();
   app.use(express.json());
@@ -147,6 +167,116 @@ async function main() {
   const forbiddenDelete = await request(`/${itemId}`, { method: "DELETE", token: otherToken });
   assertTest("Other user cannot delete report", forbiddenDelete.status === 403, `HTTP ${forbiddenDelete.status}`);
 
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+    "base64"
+  );
+  const badSignature = await requestImage(`/${itemId}`, {
+    token: ownerToken,
+    type: "image/png",
+    bytes: Buffer.from("not actually a png"),
+  });
+  assertTest("Reject spoofed image content", badSignature.status === 415, `HTTP ${badSignature.status}`);
+
+  const invalidMime = await requestImage(`/${itemId}`, {
+    token: ownerToken,
+    filename: "test.gif",
+    type: "image/gif",
+    bytes: tinyPng,
+  });
+  assertTest("Reject unsupported image MIME type", invalidMime.status === 415, `HTTP ${invalidMime.status}`);
+
+  const tooLarge = await requestImage(`/${itemId}`, {
+    token: ownerToken,
+    bytes: Buffer.alloc(5 * 1024 * 1024 + 1),
+  });
+  assertTest("Reject images larger than 5 MB", tooLarge.status === 413, `HTTP ${tooLarge.status}`);
+
+  const forbiddenImageUpdate = await requestImage(`/${itemId}`, {
+    token: otherToken,
+    bytes: tinyPng,
+  });
+  assertTest("Reject image changes by non-owner before upload", forbiddenImageUpdate.status === 403, `HTTP ${forbiddenImageUpdate.status}`);
+
+  if (cloudinaryConfigured) {
+    const firstUpload = await requestImage(`/${itemId}`, { token: ownerToken, bytes: tinyPng });
+    const firstImage = firstUpload.data.item;
+    assertTest(
+      "Owner can upload image",
+      firstUpload.status === 200 && /^https:\/\/res\.cloudinary\.com\//.test(firstImage?.imageUrl || ""),
+      `HTTP ${firstUpload.status}`
+    );
+    const firstSaved = await Item.findById(itemId).select("+imagePublicId");
+    const firstPublicId = firstSaved?.imagePublicId;
+    assertTest("Persist uploaded image public ID", Boolean(firstPublicId), firstPublicId ? "stored" : "missing");
+
+    const replacement = await requestImage(`/${itemId}`, { token: ownerToken, bytes: tinyPng });
+    const replacementSaved = await Item.findById(itemId).select("+imagePublicId");
+    assertTest(
+      "Owner can replace image",
+      replacement.status === 200 &&
+        Boolean(replacementSaved?.imagePublicId) &&
+        replacementSaved.imagePublicId !== firstPublicId,
+      `HTTP ${replacement.status}`
+    );
+
+    const forbiddenImageDelete = await request(`/${itemId}/image`, { method: "DELETE", token: otherToken });
+    assertTest("Reject image removal by non-owner", forbiddenImageDelete.status === 403, `HTTP ${forbiddenImageDelete.status}`);
+
+    const removedImage = await request(`/${itemId}/image`, { method: "DELETE", token: ownerToken });
+    const afterRemoval = await Item.findById(itemId).select("+imagePublicId");
+    assertTest(
+      "Owner can remove image",
+      removedImage.status === 200 && !afterRemoval?.imageUrl && !afterRemoval?.imagePublicId,
+      `HTTP ${removedImage.status}`
+    );
+
+    const uploadedReport = await requestImage("/", {
+      method: "POST",
+      token: ownerToken,
+      bytes: tinyPng,
+      fields: {
+        itemName: `Test image upload ${testMarker}`,
+        description: `Temporary integration data ${testMarker}`,
+        category: "Electronics",
+        reportType: "Found",
+        campusLocation: "Test student center",
+        incidentDate: new Date(Date.now() - 86400000).toISOString(),
+      },
+    });
+    const uploadedReportId = uploadedReport.data.item?._id;
+    assertTest(
+      "Create report with image upload",
+      uploadedReport.status === 201 && Boolean(uploadedReport.data.item?.imageUrl),
+      `HTTP ${uploadedReport.status}`
+    );
+    if (uploadedReportId) {
+      const deleteUploadedReport = await request(`/${uploadedReportId}`, { method: "DELETE", token: ownerToken });
+      assertTest("Delete report and its uploaded image", deleteUploadedReport.status === 200, `HTTP ${deleteUploadedReport.status}`);
+    }
+  } else {
+    const unconfiguredUpload = await requestImage(`/${itemId}`, { token: ownerToken, bytes: tinyPng });
+    assertTest(
+      "Reject upload without Cloudinary configuration",
+      unconfiguredUpload.status === 503,
+      `HTTP ${unconfiguredUpload.status}`
+    );
+    const unconfiguredCreate = await requestImage("/", {
+      method: "POST",
+      token: ownerToken,
+      bytes: tinyPng,
+      fields: {
+        itemName: `Test image upload ${testMarker}`,
+        description: `Temporary integration data ${testMarker}`,
+        category: "Electronics",
+        reportType: "Found",
+        campusLocation: "Test student center",
+        incidentDate: new Date(Date.now() - 86400000).toISOString(),
+      },
+    });
+    assertTest("Reject image report creation without Cloudinary configuration", unconfiguredCreate.status === 503, `HTTP ${unconfiguredCreate.status}`);
+  }
+
   const deleted = await request(`/${itemId}`, { method: "DELETE", token: ownerToken });
   assertTest("Owner can delete report", deleted.status === 200, `HTTP ${deleted.status}`);
 
@@ -164,12 +294,23 @@ async function main() {
   } finally {
     if (dbConnected) {
       try {
+        const testItems = await Item.find({ description: `Temporary integration data ${testMarker}` }).select("+imagePublicId");
+        let assetsClean = true;
+        for (const item of testItems) {
+          if (!item.imagePublicId) continue;
+          try {
+            await deleteImage(item.imagePublicId);
+          } catch {
+            assetsClean = false;
+          }
+        }
         const cleanup = await Item.deleteMany({ description: `Temporary integration data ${testMarker}` });
         if (cleanup.deletedCount > 0) {
           assertTest("Remove temporary test reports", true, `${cleanup.deletedCount} removed`);
         } else {
           assertTest("Remove temporary test reports", true, "No temporary report remained");
         }
+        assertTest("Remove temporary Cloudinary assets", assetsClean, assetsClean ? "cleaned" : "cleanup failed; details withheld");
       } catch {
         assertTest("Remove temporary test reports", false, "Cleanup failed; details withheld");
       }

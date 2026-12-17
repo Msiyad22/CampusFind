@@ -60,6 +60,12 @@ const itemSchema = new mongoose.Schema(
         message: "Image URL must be a valid HTTP(S) URL",
       },
     },
+    imagePublicId: {
+      type: String,
+      trim: true,
+      maxlength: 255,
+      select: false,
+    },
     reportedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

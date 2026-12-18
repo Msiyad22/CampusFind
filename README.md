@@ -1,117 +1,326 @@
 # CampusFind
 
-## Frontend authentication
+CampusFind is a MERN lost-and-found platform for a campus community. Users can publish lost and found item reports, search and filter reports, submit ownership claims, receive workflow notifications, and complete item returns. Administrators can oversee users, reports, claims, and moderation activity through a protected dashboard.
 
-The React client provides registration at `/register`, login at `/login`, and a protected dashboard at `/dashboard`. It uses the API root from `VITE_API_URL` and stores the JWT in tab-scoped `sessionStorage`.
+- Repository: [github.com/Msiyad22/CampusFind](https://github.com/Msiyad22/CampusFind)
+- Live demonstration: [campusfind-frondend.onrender.com](https://campusfind-frondend.onrender.com)
+- Backend health check: [campusfind-backend-nz7x.onrender.com/health](https://campusfind-backend-nz7x.onrender.com/health)
 
-Start the backend from `server` with `npm run dev`, then in another terminal start the client:
+## Problem statement
+
+Campus lost-and-found processes are often fragmented across informal messages, spreadsheets, and unverified handoffs. This makes it difficult to discover reports, verify ownership, notify the right people, moderate inappropriate content, and maintain a reliable record of returned items.
+
+## Objectives
+
+- Provide one searchable, responsive campus lost-and-found workspace.
+- Preserve clear ownership and authorization boundaries between reporters, claimants, and administrators.
+- Support a traceable claim, approval, rejection, and return workflow.
+- Notify users about relevant events without exposing other users' data.
+- Give administrators safe oversight and soft moderation controls.
+- Keep local development simple while supporting environment-based production deployment.
+
+## Features and functionality
+
+### Authentication and accounts
+
+- User registration and login with bcrypt password hashing.
+- JWT-based authentication with active-account checks.
+- Protected user, claim, notification, and administrator routes.
+- Registration cannot self-assign an administrator role.
+- Interactive first-administrator bootstrap script at `server/scripts/create-admin.js`.
+
+### Lost-and-found reports
+
+- Create lost or found reports with item name, description, category, location, incident date, and status.
+- Optional JPG, JPEG, PNG, or WebP image uploads up to 5 MB through Cloudinary.
+- Owner-only report editing, image replacement/removal, and deletion.
+- Search and filtering by text, category, report type, and status.
+- Separate browse, own-reports, and report-detail experiences.
+- Removed reports are hidden from normal listings without deleting the item or its claim history.
+
+### Claims and returns
+
+- Claim open found items with ownership verification details.
+- Prevent self-claims, duplicate claims, claims on unavailable items, and multiple approved claims for one item.
+- Reporters can approve or reject received claims.
+- Reporters can mark approved claims as returned.
+- Returned items become resolved.
+- Claim statuses: `Pending`, `Approved`, `Rejected`, and `Returned`.
+
+### Notifications
+
+- In-app notifications for claim submission, approval, rejection, return, and administrator report removal.
+- Notification bell with unread count, read/unread indicators, periodic refresh, and relevant page links.
+- List notifications, retrieve unread counts, mark one notification read, and mark all notifications read.
+- Notifications are scoped to their recipient and deduplicated by event key.
+
+### Administrator dashboard
+
+- Administrator-only dashboard at `/admin`.
+- Statistics for total users, lost items, found items, pending claims, and resolved items.
+- User listing with deactivate/reactivate controls.
+- Item-report review and soft removal with confirmation dialogs.
+- Claim monitoring with status information.
+- Administrator role and active-account authorization enforced server-side.
+
+## Technology stack
+
+- **Frontend:** React 19, React Router, Vite, Oxlint, CSS.
+- **Backend:** Node.js, Express 5, CommonJS modules.
+- **Database:** MongoDB Atlas with Mongoose.
+- **Authentication:** JSON Web Tokens and bcryptjs.
+- **Media:** Cloudinary and Multer.
+- **Testing:** Node-based integration suites using the Express route modules and configured MongoDB/Cloudinary services.
+- **Deployment:** Vite static frontend and Node/Express backend; the current live demonstration is hosted on Render.
+
+## Application architecture
+
+```mermaid
+flowchart LR
+    Browser[React browser client]
+    Config[VITE_API_URL]
+    API[Express API]
+    Auth[JWT authentication and role checks]
+    Reports[Item and image routes]
+    Claims[Claim and return routes]
+    Notifications[Notification routes and service]
+    Admin[Administrator routes]
+    Mongo[(MongoDB Atlas)]
+    Cloudinary[(Cloudinary image storage)]
+
+    Browser --> Config
+    Config --> API
+    API --> Auth
+    Auth --> Reports
+    Auth --> Claims
+    Auth --> Notifications
+    Auth --> Admin
+    Reports --> Mongo
+    Reports --> Cloudinary
+    Claims --> Mongo
+    Claims --> Notifications
+    Admin --> Mongo
+    Admin --> Cloudinary
+    Admin --> Notifications
+    Notifications --> Mongo
+```
+
+## Project structure
+
+```text
+CampusFind/
+├── README.md
+├── .env.example
+├── client/
+│   ├── .env.example
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── auth/                  # Auth context and protected/admin routes
+│       ├── components/            # Layouts, forms, cards, notification bell
+│       ├── lib/                   # API clients and shared constants
+│       ├── pages/                 # User, claim, and administrator pages
+│       ├── App.jsx                # React Router route map
+│       └── main.jsx               # React entry point
+├── server/
+│   ├── .env.example
+│   ├── index.js                   # Express app, CORS, routes, health endpoint
+│   ├── middleware/                # Authentication and image-upload middleware
+│   ├── models/                   # User, Item, Claim, Notification schemas
+│   ├── routes/                   # Auth, item, claim, notification, admin APIs
+│   ├── services/                 # Cloudinary and notification services
+│   ├── scripts/create-admin.js   # First-admin bootstrap
+│   └── tests/                    # Integration suites
+└── docs/screenshots/             # Directory for verified project screenshots
+```
+
+## Prerequisites
+
+- Node.js and npm compatible with the installed project dependencies.
+- A MongoDB Atlas cluster and database user.
+- A JWT secret for authentication.
+- Cloudinary credentials if image upload functionality is required.
+- A modern browser for the React application.
+
+## Setup and installation
+
+Clone the repository and install dependencies:
+
+```powershell
+git clone https://github.com/Msiyad22/CampusFind.git
+cd CampusFind
+npm install --prefix server
+npm install --prefix client
+```
+
+Do not commit real environment files or credentials.
+
+## Environment configuration
+
+### Backend: `server/.env`
+
+Copy `server/.env.example` to `server/.env` and replace placeholders locally or in the deployment platform's secret manager:
+
+```dotenv
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>/<database>?retryWrites=true&w=majority
+JWT_SECRET=<long-random-secret>
+CLOUDINARY_CLOUD_NAME=<cloudinary-cloud-name>
+CLOUDINARY_API_KEY=<cloudinary-api-key>
+CLOUDINARY_API_SECRET=<cloudinary-api-secret>
+PORT=5000
+CORS_ORIGINS=http://localhost:5173
+```
+
+`CORS_ORIGINS` accepts a comma-separated list of exact browser origins, such as `http://localhost:5173,https://campusfind.example.com`.
+
+### Frontend: `client/.env.local` or `client/.env.production`
+
+Copy `client/.env.example` and set the backend API root. The `/api` suffix is required:
+
+```dotenv
+VITE_API_URL=http://localhost:5000/api
+```
+
+If `VITE_API_URL` is omitted, local development defaults to `http://localhost:5000/api`.
+
+## Run locally
+
+Start the backend from the `server` directory:
+
+```powershell
+cd server
+npm run dev
+```
+
+For a production-style backend start:
+
+```powershell
+cd server
+npm start
+```
+
+In another terminal, start the frontend:
 
 ```powershell
 npm --prefix client run dev
 ```
 
-Open the Vite URL shown in the terminal. Register a new account to reach the dashboard, refresh `/dashboard` to verify the current session is restored through `/api/auth/me`, then log out to return to login. Visiting `/dashboard` while logged out redirects to `/login`; log in with the account just created to return to the dashboard. The frontend displays validation, request progress, and API error messages without displaying credentials or tokens.
+Open the Vite URL shown in the terminal. The backend health endpoint is available at `http://localhost:5000/health`.
 
-The frontend defaults to `http://localhost:5000/api` when `VITE_API_URL` is not set. For a different backend, copy `client/.env.example` to `client/.env.production` and set `VITE_API_URL` to the deployed API root, including `/api`.
-
-## Backend authentication
-
-The Express API exposes registration, login, and a protected current-user endpoint under `/api/auth`. Passwords are stored as bcrypt hashes. Successful registration and login return a JWT that expires after one hour; neither the password nor its hash is returned.
-
-### Configure the server
-
-Keep the existing Atlas connection string in `server/.env` and add a strong, private `JWT_SECRET` to that same file. Do not commit `server/.env` or paste the secret into source code. Generate a 32-byte random value with:
-
-```powershell
-node -p "require('node:crypto').randomBytes(32).toString('hex')"
-```
-
-For reference, `server/.env.example` lists the required variable names with placeholders only. The running server loads `server/.env`; preserve the existing `MONGODB_URI` when adding the key. Start the API from the `server` directory with `npm run dev` locally or `npm start` in production.
-
-`CORS_ORIGINS` is a comma-separated list of exact frontend origins, for example `http://localhost:5173,https://campusfind.example.com`. Requests without an `Origin` header remain available for health checks and server-to-server calls; browser origins must be listed explicitly.
-
-### Test the API
-
-Send JSON requests to `http://localhost:5000`:
-
-```powershell
-curl.exe -i -X POST http://localhost:5000/api/auth/register -H "Content-Type: application/json" -d "{\"name\":\"Campus User\",\"email\":\"user@example.com\",\"password\":\"a-long-test-password\"}"
-```
-
-Registration returns `201` with a safe `user` object and `token`. Repeating the request with the same email returns `409`. Invalid fields return `400`; registration ignores any submitted `role` and assigns `user`.
-
-```powershell
-curl.exe -i -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" -d "{\"email\":\"user@example.com\",\"password\":\"a-long-test-password\"}"
-```
-
-Login returns `200` with the safe user and a one-hour JWT. Wrong credentials return `401`.
-
-Use the returned token to verify authentication:
-
-```powershell
-curl.exe -i http://localhost:5000/api/auth/me -H "Authorization: Bearer <token>"
-```
-
-The current-user endpoint returns `200` without password data for a valid token; a missing, invalid, or expired token returns `401`. The unauthenticated `GET /health` endpoint returns `{ "status": "ok" }` for platform health checks.
-
-## Lost and found reports
-
-The authenticated item API is mounted at `/api/items`. `POST /api/items` creates a report, `GET /api/items` lists reports (optional `q`, `category`, `type`, and `status` query filters), `GET /api/items/mine` lists the signed-in user's reports, and `GET /api/items/:id` reads a report. Owners can edit with `PATCH /api/items/:id` and delete with `DELETE /api/items/:id`; non-owners cannot mutate reports. Requests must include the same `Authorization: Bearer <token>` header used by authentication.
-
-The frontend provides protected pages at `/items`, `/report/lost`, `/report/found`, and `/my-reports`, linked from the dashboard. Reports include an item name, description, category, lost/found type, campus location, incident date, and open/resolved status. Images are optional and can be uploaded as JPG, JPEG, PNG, or WebP up to 5 MB; uploaded images are hosted by Cloudinary. Older reports with external image URLs continue to display.
-
-For image upload support, add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to the ignored `server/.env`. Keep these values private; they are used only by the backend and are not exposed to the client. `.env.example` contains placeholder values only. If any Cloudinary setting is absent, image upload requests return a configuration error while item reports without images continue to work.
-
-## Claim and return management
-
-Authenticated users can claim open found reports from `/items` by providing ownership verification details. Claims are available at `/my-claims`; reporters can review claims for their found reports at `/received-claims`. Claims move through `Pending`, `Approved`, `Rejected`, and `Returned`. Only the item reporter can approve, reject, or mark a claim returned. Completing a return changes the item status to `Resolved`, and the API prevents duplicate claims, self-claims, and multiple approved claims for one item. Administrator moderation removes reports from public listings without changing their item status or deleting their claim history.
-
-Claim API endpoints are mounted under `/api/claims`: `POST /`, `GET /mine`, `GET /received`, and reporter-only `PATCH /:id/approve`, `PATCH /:id/reject`, and `PATCH /:id/return`.
-
-To run the backend integration tests against the configured MongoDB and Cloudinary, run `node server/tests/items-api.integration.js`. It creates uniquely marked temporary test users, item reports and (when Cloudinary is configured) images, tests search, filters, ownership, CRUD, upload constraints and image operations, and removes its temporary records/assets before exiting. It prints test outcomes only, never credentials or tokens.
-
-Run `node server/tests/claims-api.integration.js` for the claim workflow and authorization coverage, or run `npm --prefix server test` to run all backend integration suites.
-
-## Administrator dashboard
-
-The administrator workspace is available at `/admin`, with separate views for users, item reports, and claims. All `/api/admin` endpoints require an authenticated active administrator. Regular registration cannot create an administrator, and the current database role is checked on every request.
-
-Create the first administrator from the server directory with the interactive bootstrap script:
+To create the first administrator, run this interactively from `server` after configuring the backend environment:
 
 ```powershell
 node scripts/create-admin.js
 ```
 
-The script refuses to run once an administrator exists, prompts for the password without printing it, and does not expose a public admin-creation endpoint. Administrators can deactivate or reactivate users, review dashboard statistics, monitor claims, and remove inappropriate reports. Report removal is a soft moderation action: it hides the report from normal listings while preserving the item and its claim history.
+The script refuses to create another administrator once one exists and does not print the password.
 
-## In-app notifications
+## API areas
 
-The notification system is available through the authenticated `/api/notifications` endpoints and the notification bell in the signed-in navigation. Users can list their own notifications with `GET /api/notifications`, check their unread count with `GET /api/notifications/unread-count`, mark one notification read with `PATCH /api/notifications/:id/read`, and mark all of their notifications read with `PATCH /api/notifications/read-all`.
+- `/api/auth`: registration, login, and current-user lookup.
+- `/api/items`: report creation, browsing, search/filtering, ownership operations, and image operations.
+- `/api/claims`: claim submission, personal/received claims, approval, rejection, and return transitions.
+- `/api/notifications`: notification listing, unread count, mark-read, and mark-all-read.
+- `/api/admin`: administrator statistics, user management, report moderation, and claim monitoring.
+- `/health`: unauthenticated backend liveness response.
 
-Notifications are created in-app for claim submission, claim approval, claim rejection, claim return, and administrator report removal. Each notification is linked to its item and, where applicable, claim; duplicate events are prevented by a unique event key. Notification access is scoped to the authenticated recipient, and the frontend refreshes the unread count periodically while providing links to the relevant claims or reports.
+## Testing results
 
-Run `node server/tests/notifications-api.integration.js` for notification ownership, unread-state, deduplication, authorization, and end-to-end item-name coverage. The full backend command is `npm --prefix server test`.
+The verified integration totals are:
+
+| Suite | Result |
+| --- | ---: |
+| Item integration tests | 43 passed |
+| Claim integration tests | 13 passed |
+| Admin integration tests | 15 passed |
+| Notification integration tests | 18 passed |
+| **Total** | **89 passed, 0 failed** |
+
+Run all backend integration suites:
+
+```powershell
+npm --prefix server test
+```
+
+Run frontend validation:
+
+```powershell
+npm --prefix client run lint
+npm --prefix client run build
+```
+
+The tests use temporary uniquely marked records and clean them up. They require the configured backend test environment and do not display credentials or tokens.
 
 ## Production deployment
 
-### Backend environment
+### Backend
 
-1. Provision MongoDB Atlas and add the production server's outbound IP address to the Atlas network access list. Create a least-privilege database user and place its connection string in `MONGODB_URI`.
-2. Set a long, random `JWT_SECRET`. Existing tokens become invalid if this value is changed.
-3. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` for image uploads. Keep the API secret only on the backend.
-4. Set `PORT` to the platform-provided port, or leave it unset to use `5000`.
-5. Set `CORS_ORIGINS` to the exact deployed frontend origin or comma-separated origins. Do not use `*` when the deployment has a known frontend origin.
-6. Install server dependencies with `npm ci --omit=dev` and start with `npm start`.
+1. Provision MongoDB Atlas, create a least-privilege database user, and allow the deployment service's outbound IP/network access.
+2. Configure `MONGODB_URI`, `JWT_SECRET`, Cloudinary variables, `PORT`, and `CORS_ORIGINS` through the deployment platform's secret/environment settings.
+3. Install production dependencies with `npm ci --omit=dev` from `server`.
+4. Start the backend with `npm start`.
+5. Verify `GET /health`, authentication, image uploads, claims, notifications, and administrator access.
 
-Use [server/.env.example](./server/.env.example) as the placeholder configuration reference. Never commit `server/.env` or expose JWT, MongoDB, or Cloudinary credentials to the frontend.
+### Frontend
 
-### Frontend environment and hosting
+1. Set `VITE_API_URL` to the deployed API root, for example `https://api.example.com/api`.
+2. Run `npm ci` and `npm run build` from `client`.
+3. Deploy `client/dist` to a static host.
+4. Configure the static host to rewrite unknown paths to `index.html` because the application uses `BrowserRouter`. This is required for direct navigation to `/dashboard`, `/my-claims`, `/received-claims`, and `/admin` routes.
+5. Add the deployed frontend origin to the backend `CORS_ORIGINS` list.
 
-1. Set `VITE_API_URL` to the deployed backend API root, such as `https://api.example.com/api`, before building.
-2. Install dependencies with `npm ci` from `client` and build with `npm run build`.
-3. Deploy the generated `client/dist` directory to a static host.
-4. Because the app uses `BrowserRouter`, configure the host to rewrite unknown routes to `index.html`; otherwise direct visits to `/dashboard`, `/admin`, or claim pages may return 404.
+The backend health endpoint currently responds at [https://campusfind-backend-nz7x.onrender.com/health](https://campusfind-backend-nz7x.onrender.com/health). Production secrets must remain in the hosting platform and must never be placed in the repository or exposed to the client bundle.
 
-Use [client/.env.example](./client/.env.example) for local and production variable naming. The default remains `http://localhost:5000/api`, so existing local development continues to work without an environment override.
+## Screenshots
 
-Before release, verify `GET /health`, authentication, Cloudinary upload configuration, Atlas connectivity, the deployed CORS origin, and administrator bootstrap with `node scripts/create-admin.js` from the server environment. Run `npm test` in `server`, `npm run lint`, and `npm run build` in `client` before deploying.
+Verified screenshots are stored in [`docs/screenshots/`](./docs/screenshots/):
+
+| View | Screenshot |
+| --- | --- |
+| Login | ![CampusFind login](./docs/screenshots/login.png) |
+| Dashboard | ![CampusFind dashboard](./docs/screenshots/dashboard%20%282%29.png) |
+| Browse items | ![Browse items](./docs/screenshots/browse.png) |
+| Found-item report | ![Found-item report](./docs/screenshots/report_found.png) |
+| My claims | ![My claims](./docs/screenshots/My%20claims.png) |
+| Notifications | ![Notifications](./docs/screenshots/notification.png) |
+| Administrator dashboard | ![Administrator dashboard](./docs/screenshots/admin%20dashboard.png) |
+
+The repository also preserves additional captured views in the same directory. The seven images displayed above are existing project assets; no screenshots have been fabricated.
+
+## AI development experience with Code0
+
+Code0 was used as an implementation and investigation assistant. Manual testing, branch decisions, credential handling, deployment checks, and final acceptance remained independently verified by the developer.
+
+### Claim and return management
+
+- **How Code0 helped:** analyzed the existing MERN routes and models, planned the Claim model and workflow, implemented validation and authorization, connected reporter actions to item state transitions, and added integration coverage.
+- **Independent verification:** manually tested claim submission, duplicate/self-claim prevention, reporter approval/rejection, return completion, status badges, and item resolution.
+- **Final outcome:** claims support `Pending`, `Approved`, `Rejected`, and `Returned` states, with 13 passing claim integration tests.
+
+### Admin dashboard and user management
+
+- **How Code0 helped:** implemented role-aware middleware, protected administrator APIs, dashboard statistics, user activation controls, report moderation, claim monitoring, the first-admin script, frontend routes, and admin pages.
+- **Independent verification:** manually tested administrator login, regular-user denial, user deactivation/reactivation, report removal, preserved claim history, and dashboard navigation.
+- **Final outcome:** the admin dashboard and API are protected and covered by 15 passing admin integration tests.
+
+### Notification implementation and debugging
+
+- **How Code0 helped:** implemented the Notification model, event-specific notification service, recipient-scoped APIs, unread tracking, frontend bell UI, deduplication, and regression tests. It also traced an `undefined` item name to a missing `itemName` MongoDB projection and identified stale backend process state during manual debugging.
+- **Independent verification:** manually tested notifications for claim submission, approval, rejection, return, report removal, unread counts, and mark-all-read behavior.
+- **Final outcome:** notification messages include real item names, authorization is recipient-scoped, and 18 notification integration tests pass.
+
+### Git branch recovery and integration
+
+- **How Code0 helped:** compared `main`, `origin/main`, `feature/admin-dashboard`, and `feature/notifications`, identified the missing administrator commit, preserved the notification checkpoint, and prepared the recovery branch without resetting or deleting work.
+- **Independent verification:** reviewed the commit graph, confirmed the admin implementation and soft-removal behavior, reviewed uncommitted files, and approved the pull-request-based recovery path.
+- **Final outcome:** the recovered admin and notification modules were merged into `main` while preserving claims, README updates, and existing functionality.
+
+### Production deployment preparation
+
+- **How Code0 helped:** centralized frontend API configuration with `VITE_API_URL`, preserved the localhost fallback, added environment examples, configured environment-based CORS, added the health endpoint and production start command, and documented deployment requirements.
+- **Independent verification:** manually confirmed `npm start`, `/health`, normal login, Browse Items, notifications, and the admin dashboard against the deployed application.
+- **Final outcome:** deployment-readiness changes were committed and pushed on `feature/deployment-readiness`; the application is documented for MongoDB Atlas, Cloudinary, JWT, CORS, Render-style hosting, and React Router rewrites.
+
+## License
+
+No license has been specified for this repository.

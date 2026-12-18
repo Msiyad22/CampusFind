@@ -78,6 +78,7 @@ export default function DashboardPage() {
             <Link className="item-button item-button-primary" to="/report/lost">Report lost</Link>
             <Link className="item-button item-button-secondary" to="/report/found">Report found</Link>
             <Link className="dashboard-reports-link" to="/my-reports">Manage my reports →</Link>
+            {user?.role === "admin" && <Link className="dashboard-reports-link" to="/admin">Open admin dashboard →</Link>}
           </div>
         </section>
       </section>

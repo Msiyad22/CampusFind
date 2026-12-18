@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authorization = req.get("authorization");
   const [scheme, token] = authorization ? authorization.split(" ") : [];
 
@@ -23,11 +24,23 @@ function authenticateToken(req, res, next) {
       return res.status(401).json({ message: "Invalid authentication token" });
     }
 
-    req.user = { id: payload.sub, role: payload.role };
+    const user = await User.findById(payload.sub).select("role isActive");
+    if (!user || user.isActive === false) {
+      return res.status(401).json({ message: "User account is inactive or unavailable" });
+    }
+    req.user = { id: user._id.toString(), role: user.role };
     return next();
   } catch {
     return res.status(401).json({ message: "Invalid or expired authentication token" });
   }
 }
 
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Administrator access required" });
+  }
+  return next();
+}
+
 module.exports = authenticateToken;
+module.exports.requireAdmin = requireAdmin;

@@ -11,6 +11,7 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/items", require("./routes/items"));
 app.use("/api/claims", require("./routes/claims"));
 app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/admin", require("./routes/admin"));
 
 app.get("/", (req, res) => {
   res.send("CampusFind Backend is Running!");

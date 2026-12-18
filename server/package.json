@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tests/items-api.integration.js && node tests/claims-api.integration.js"
+    "test": "node tests/items-api.integration.js && node tests/claims-api.integration.js && node tests/notifications-api.integration.js"
   },
   "keywords": [],
   "author": "",

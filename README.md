@@ -60,10 +60,22 @@ For image upload support, add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
 
 ## Claim and return management
 
-Authenticated users can claim open found reports from `/items` by providing ownership verification details. Claims are available at `/my-claims`; reporters can review claims for their found reports at `/received-claims`. Claims move through `Pending`, `Approved`, `Rejected`, and `Returned`. Only the item reporter can approve, reject, or mark a claim returned. Completing a return changes the item status to `Resolved`, and the API prevents duplicate claims, self-claims, and multiple approved claims for one item.
+Authenticated users can claim open found reports from `/items` by providing ownership verification details. Claims are available at `/my-claims`; reporters can review claims for their found reports at `/received-claims`. Claims move through `Pending`, `Approved`, `Rejected`, and `Returned`. Only the item reporter can approve, reject, or mark a claim returned. Completing a return changes the item status to `Resolved`, and the API prevents duplicate claims, self-claims, and multiple approved claims for one item. Administrator moderation removes reports from public listings without changing their item status or deleting their claim history.
 
 Claim API endpoints are mounted under `/api/claims`: `POST /`, `GET /mine`, `GET /received`, and reporter-only `PATCH /:id/approve`, `PATCH /:id/reject`, and `PATCH /:id/return`.
 
 To run the backend integration tests against the configured MongoDB and Cloudinary, run `node server/tests/items-api.integration.js`. It creates uniquely marked temporary test users, item reports and (when Cloudinary is configured) images, tests search, filters, ownership, CRUD, upload constraints and image operations, and removes its temporary records/assets before exiting. It prints test outcomes only, never credentials or tokens.
 
 Run `node server/tests/claims-api.integration.js` for the claim workflow and authorization coverage, or run `npm --prefix server test` to run both backend integration suites.
+
+## Administrator dashboard
+
+The administrator workspace is available at `/admin`, with separate views for users, item reports, and claims. All `/api/admin` endpoints require an authenticated active administrator. Regular registration cannot create an administrator, and the current database role is checked on every request.
+
+Create the first administrator from the server directory with the interactive bootstrap script:
+
+```powershell
+node scripts/create-admin.js
+```
+
+The script refuses to run once an administrator exists, prompts for the password without printing it, and does not expose a public admin-creation endpoint. Administrators can deactivate or reactivate users, review dashboard statistics, monitor claims, and remove inappropriate reports. Removing a report also removes its associated claims and cleans up its Cloudinary image when configured.

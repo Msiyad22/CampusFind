@@ -4,6 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
     "test": "node tests/items-api.integration.js && node tests/claims-api.integration.js && node tests/admin-api.integration.js && node tests/notifications-api.integration.js"
   },
   "keywords": [],

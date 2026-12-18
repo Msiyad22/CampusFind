@@ -1,10 +1,12 @@
-const API_BASE_URL = "http://localhost:5000/api/auth";
+import { API_BASE_URL } from "./apiConfig";
+
+const AUTH_API_URL = `${API_BASE_URL}/auth`;
 const SESSION_KEY = "campusfind.auth";
 
 async function request(path, { body, token } = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${AUTH_API_URL}${path}`, {
       method: body ? "POST" : "GET",
       headers: {
         ...(body ? { "Content-Type": "application/json" } : {}),

@@ -1,9 +1,11 @@
-const API_BASE_URL = "http://localhost:5000/api/notifications";
+import { API_BASE_URL } from "./apiConfig";
+
+const NOTIFICATIONS_API_URL = `${API_BASE_URL}/notifications`;
 
 async function request(path, token, options = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${NOTIFICATIONS_API_URL}${path}`, {
       ...options,
       headers: { Authorization: `Bearer ${token}`, ...(options.body ? { "Content-Type": "application/json" } : {}) },
     });

@@ -1,9 +1,11 @@
-const API_BASE_URL = "http://localhost:5000/api/admin";
+import { API_BASE_URL } from "./apiConfig";
+
+const ADMIN_API_URL = `${API_BASE_URL}/admin`;
 
 async function request(path, token, options = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${ADMIN_API_URL}${path}`, {
       ...options,
       headers: { Authorization: `Bearer ${token}`, ...(options.body ? { "Content-Type": "application/json" } : {}) },
     });

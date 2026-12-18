@@ -9,6 +9,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Item = require("../models/Item");
 const Claim = require("../models/Claim");
+const Notification = require("../models/Notification");
 const claimRoutes = require("../routes/claims");
 
 const marker = `campusfind-claim-test-${crypto.randomUUID()}`;
@@ -125,6 +126,7 @@ async function main() {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (mongoose.connection.readyState) {
       await Claim.deleteMany({ _id: { $in: claimIds } }).catch(() => {});
+      await Notification.deleteMany({ claim: { $in: claimIds } }).catch(() => {});
       await Item.deleteMany({ _id: { $in: itemIds } }).catch(() => {});
       await User.deleteMany({ _id: { $in: userIds } }).catch(() => {});
       await mongoose.disconnect().catch(() => {});

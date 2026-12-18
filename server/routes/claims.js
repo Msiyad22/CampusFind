@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Claim = require("../models/Claim");
 const Item = require("../models/Item");
 const authenticateToken = require("../middleware/auth");
+const { notifyClaimSubmitted, notifyClaimDecision } = require("../services/notifications");
 
 const router = express.Router();
 
@@ -37,9 +38,9 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    const item = await Item.findById(itemId).select("reportType status reportedBy");
+    const item = await Item.findById(itemId).select("itemName reportType status reportedBy");
     if (!item) return res.status(404).json({ message: "Item report not found" });
-    if (item.reportType !== "Found" || item.status !== "Open") {
+    if (item.reportType !== "Found" || item.status !== "Open" || item.moderationStatus === "Removed") {
       return res.status(409).json({ message: "Only open found items can be claimed" });
     }
     if (item.reportedBy.toString() === req.user.id) {
@@ -55,6 +56,7 @@ router.post("/", async (req, res) => {
       { path: "item", populate: { path: "reportedBy", select: "name" } },
       { path: "claimant", select: "name email" },
     ]);
+    await notifyClaimSubmitted({ claim, item });
     return res.status(201).json({ claim });
   } catch (error) {
     return handleError(res, error);
@@ -85,7 +87,7 @@ async function findClaimForReporter(req, res) {
     res.status(400).json({ message: "Invalid claim ID" });
     return null;
   }
-  const claim = await Claim.findById(req.params.id).populate("item", "reportType status reportedBy");
+  const claim = await Claim.findById(req.params.id).populate("item", "itemName reportType status moderationStatus reportedBy");
   if (!claim) {
     res.status(404).json({ message: "Claim not found" });
     return null;
@@ -102,7 +104,7 @@ router.patch("/:id/approve", async (req, res) => {
     const claim = await findClaimForReporter(req, res);
     if (!claim) return;
     if (claim.status !== "Pending") return res.status(409).json({ message: "Only pending claims can be approved" });
-    if (claim.item.reportType !== "Found" || claim.item.status !== "Open") {
+    if (claim.item.reportType !== "Found" || claim.item.status !== "Open" || claim.item.moderationStatus === "Removed") {
       return res.status(409).json({ message: "Only open found items can have claims approved" });
     }
     if (await Claim.exists({ item: claim.item._id, status: "Approved" })) {
@@ -118,6 +120,7 @@ router.patch("/:id/approve", async (req, res) => {
       { path: "item", populate: { path: "reportedBy", select: "name" } },
       { path: "claimant", select: "name email" },
     ]);
+    await notifyClaimDecision({ claim: approved, item: claim.item, type: "ClaimApproved" });
     return res.status(200).json({ claim: approved });
   } catch (error) {
     return handleError(res, error);
@@ -139,6 +142,7 @@ router.patch("/:id/reject", async (req, res) => {
       { path: "item", populate: { path: "reportedBy", select: "name" } },
       { path: "claimant", select: "name email" },
     ]);
+    await notifyClaimDecision({ claim: rejected, item: claim.item, type: "ClaimRejected" });
     return res.status(200).json({ claim: rejected });
   } catch (error) {
     return handleError(res, error);
@@ -149,12 +153,14 @@ router.patch("/:id/return", async (req, res) => {
   const session = await mongoose.startSession();
   try {
     let returned;
+    let returnedItem;
     await session.withTransaction(async () => {
-      const claim = await Claim.findById(req.params.id).populate("item", "itemName campusLocation status reportedBy").session(session);
+      const claim = await Claim.findById(req.params.id).populate("item", "itemName campusLocation status moderationStatus reportedBy").session(session);
       if (!claim) throw Object.assign(new Error("Claim not found"), { statusCode: 404 });
       if (claim.item.reportedBy.toString() !== req.user.id) throw Object.assign(new Error("Only the item reporter can manage this claim"), { statusCode: 403 });
       if (claim.status !== "Approved") throw Object.assign(new Error("Only approved claims can be marked as returned"), { statusCode: 409 });
-      if (claim.item.status !== "Open") throw Object.assign(new Error("Only claims for open items can be marked as returned"), { statusCode: 409 });
+      if (claim.item.status !== "Open" || claim.item.moderationStatus === "Removed") throw Object.assign(new Error("Only claims for visible open items can be marked as returned"), { statusCode: 409 });
+      returnedItem = claim.item;
       returned = await Claim.findOneAndUpdate(
         { _id: claim._id, status: "Approved" },
         { $set: { status: "Returned" } },
@@ -166,6 +172,7 @@ router.patch("/:id/return", async (req, res) => {
       { path: "item", populate: { path: "reportedBy", select: "name" } },
       { path: "claimant", select: "name email" },
     ]);
+    await notifyClaimDecision({ claim: returned, item: returnedItem, type: "ClaimReturned" });
     return res.status(200).json({ claim: returned });
   } catch (error) {
     if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });

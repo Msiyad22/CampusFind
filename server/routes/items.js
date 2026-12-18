@@ -85,7 +85,7 @@ router.post("/", parseImageUpload, async (req, res) => {
 
 router.get("/mine", async (req, res) => {
   try {
-    const items = await Item.find({ reportedBy: req.user.id })
+    const items = await Item.find({ reportedBy: req.user.id, moderationStatus: { $ne: "Removed" } })
       .populate("reportedBy", "name")
       .sort({ createdAt: -1 });
     return res.status(200).json({ items });
@@ -142,6 +142,7 @@ router.get("/", async (req, res) => {
 
   try {
     const sortDirection = req.query.sort === "oldest" ? 1 : -1;
+    filter.moderationStatus = { $ne: "Removed" };
     const items = await Item.find(filter)
       .populate("reportedBy", "name")
       .sort({ createdAt: sortDirection, _id: sortDirection });
@@ -156,7 +157,7 @@ router.get("/:id", async (req, res) => {
     return res.status(400).json({ message: "Invalid item report ID" });
   }
   try {
-    const item = await Item.findById(req.params.id).populate("reportedBy", "name");
+    const item = await Item.findOne({ _id: req.params.id, moderationStatus: { $ne: "Removed" } }).populate("reportedBy", "name");
     if (!item) return res.status(404).json({ message: "Item report not found" });
     return res.status(200).json({ item });
   } catch (error) {

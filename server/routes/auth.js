@@ -23,6 +23,7 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    isActive: user.isActive,
     createdAt: user.createdAt,
   };
 }
@@ -89,7 +90,7 @@ router.post("/login", async (req, res) => {
 
   try {
     const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
-    if (!user || !(await bcrypt.compare(password, user.password))) {
+    if (!user || user.isActive === false || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 

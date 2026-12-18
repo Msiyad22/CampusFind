@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import useAuth from "../auth/useAuth";
+import NotificationBell from "./NotificationBell";
 
 const links = [
   { to: "/dashboard", label: "Dashboard", end: true },
@@ -33,8 +34,10 @@ export default function ItemLayout({ children }) {
               {label}
             </NavLink>
           ))}
+          {user?.role === "admin" && <NavLink to="/admin" className={({ isActive }) => `items-nav-link${isActive ? " active" : ""}`}>Admin</NavLink>}
         </nav>
         <div className="items-account">
+          <NotificationBell />
           <span>{user?.name}</span>
           <button type="button" className="items-logout" onClick={handleLogout}>Log out</button>
         </div>

@@ -78,6 +78,25 @@ const itemSchema = new mongoose.Schema(
       default: "Open",
       required: true,
     },
+    moderationStatus: {
+      type: String,
+      enum: ["Active", "Removed"],
+      default: "Active",
+      required: true,
+      index: true,
+    },
+    removedAt: {
+      type: Date,
+    },
+    removedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    removalReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
   },
   { timestamps: true }
 );

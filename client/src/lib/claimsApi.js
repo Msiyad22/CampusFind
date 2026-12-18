@@ -1,9 +1,11 @@
-const API_BASE_URL = "http://localhost:5000/api/claims";
+import { API_BASE_URL } from "./apiConfig";
+
+const CLAIMS_API_URL = `${API_BASE_URL}/claims`;
 
 async function request(path, token, options = {}) {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${CLAIMS_API_URL}${path}`, {
       ...options,
       headers: {
         Authorization: `Bearer ${token}`,

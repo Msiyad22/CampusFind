@@ -38,7 +38,7 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    const item = await Item.findById(itemId).select("reportType status reportedBy");
+    const item = await Item.findById(itemId).select("itemName reportType status reportedBy");
     if (!item) return res.status(404).json({ message: "Item report not found" });
     if (item.reportType !== "Found" || item.status !== "Open" || item.moderationStatus === "Removed") {
       return res.status(409).json({ message: "Only open found items can be claimed" });

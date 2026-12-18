@@ -67,7 +67,7 @@ export default function NotificationBell() {
   return (
     <div className="notification-bell" ref={containerRef}>
       <button className="notification-bell-button" type="button" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`} aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)}>
-        <span aria-hidden="true">♢</span>{unreadCount > 0 && <b>{unreadCount > 99 ? "99+" : unreadCount}</b>}
+        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{unreadCount > 0 && <b>{unreadCount > 99 ? "99+" : unreadCount}</b>}
       </button>
       {isOpen && <section className="notification-panel" aria-label="Notifications">
         <div className="notification-panel-header"><strong>Notifications</strong><button type="button" onClick={readAll} disabled={!unreadCount}>Mark all read</button></div>

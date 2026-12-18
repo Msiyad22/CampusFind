@@ -66,7 +66,7 @@ Claim API endpoints are mounted under `/api/claims`: `POST /`, `GET /mine`, `GET
 
 To run the backend integration tests against the configured MongoDB and Cloudinary, run `node server/tests/items-api.integration.js`. It creates uniquely marked temporary test users, item reports and (when Cloudinary is configured) images, tests search, filters, ownership, CRUD, upload constraints and image operations, and removes its temporary records/assets before exiting. It prints test outcomes only, never credentials or tokens.
 
-Run `node server/tests/claims-api.integration.js` for the claim workflow and authorization coverage, or run `npm --prefix server test` to run both backend integration suites.
+Run `node server/tests/claims-api.integration.js` for the claim workflow and authorization coverage, or run `npm --prefix server test` to run all backend integration suites.
 
 ## Administrator dashboard
 
@@ -78,4 +78,12 @@ Create the first administrator from the server directory with the interactive bo
 node scripts/create-admin.js
 ```
 
-The script refuses to run once an administrator exists, prompts for the password without printing it, and does not expose a public admin-creation endpoint. Administrators can deactivate or reactivate users, review dashboard statistics, monitor claims, and remove inappropriate reports. Removing a report also removes its associated claims and cleans up its Cloudinary image when configured.
+The script refuses to run once an administrator exists, prompts for the password without printing it, and does not expose a public admin-creation endpoint. Administrators can deactivate or reactivate users, review dashboard statistics, monitor claims, and remove inappropriate reports. Report removal is a soft moderation action: it hides the report from normal listings while preserving the item and its claim history.
+
+## In-app notifications
+
+The notification system is available through the authenticated `/api/notifications` endpoints and the notification bell in the signed-in navigation. Users can list their own notifications with `GET /api/notifications`, check their unread count with `GET /api/notifications/unread-count`, mark one notification read with `PATCH /api/notifications/:id/read`, and mark all of their notifications read with `PATCH /api/notifications/read-all`.
+
+Notifications are created in-app for claim submission, claim approval, claim rejection, claim return, and administrator report removal. Each notification is linked to its item and, where applicable, claim; duplicate events are prevented by a unique event key. Notification access is scoped to the authenticated recipient, and the frontend refreshes the unread count periodically while providing links to the relevant claims or reports.
+
+Run `node server/tests/notifications-api.integration.js` for notification ownership, unread-state, deduplication, authorization, and end-to-end item-name coverage. The full backend command is `npm --prefix server test`.

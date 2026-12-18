@@ -11,6 +11,11 @@ import RegisterPage from "./pages/RegisterPage";
 import ReportItemPage from "./pages/ReportItemPage";
 import MyClaimsPage from "./pages/MyClaimsPage";
 import ReceivedClaimsPage from "./pages/ReceivedClaimsPage";
+import AdminRoute from "./auth/AdminRoute";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import AdminUsersPage from "./pages/AdminUsersPage";
+import AdminItemsPage from "./pages/AdminItemsPage";
+import AdminClaimsPage from "./pages/AdminClaimsPage";
 
 function HomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -67,6 +72,10 @@ export default function App() {
           />
           <Route path="/my-claims" element={<ProtectedRoute><MyClaimsPage /></ProtectedRoute>} />
           <Route path="/received-claims" element={<ProtectedRoute><ReceivedClaimsPage /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><AdminRoute><AdminDashboardPage /></AdminRoute></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute><AdminRoute><AdminUsersPage /></AdminRoute></ProtectedRoute>} />
+          <Route path="/admin/items" element={<ProtectedRoute><AdminRoute><AdminItemsPage /></AdminRoute></ProtectedRoute>} />
+          <Route path="/admin/claims" element={<ProtectedRoute><AdminRoute><AdminClaimsPage /></AdminRoute></ProtectedRoute>} />
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </AuthProvider>

@@ -39,7 +39,7 @@ router.post("/", async (req, res) => {
   try {
     const item = await Item.findById(itemId).select("reportType status reportedBy");
     if (!item) return res.status(404).json({ message: "Item report not found" });
-    if (item.reportType !== "Found" || item.status !== "Open") {
+    if (item.reportType !== "Found" || item.status !== "Open" || item.moderationStatus === "Removed") {
       return res.status(409).json({ message: "Only open found items can be claimed" });
     }
     if (item.reportedBy.toString() === req.user.id) {
@@ -85,7 +85,7 @@ async function findClaimForReporter(req, res) {
     res.status(400).json({ message: "Invalid claim ID" });
     return null;
   }
-  const claim = await Claim.findById(req.params.id).populate("item", "reportType status reportedBy");
+  const claim = await Claim.findById(req.params.id).populate("item", "reportType status moderationStatus reportedBy");
   if (!claim) {
     res.status(404).json({ message: "Claim not found" });
     return null;
@@ -102,7 +102,7 @@ router.patch("/:id/approve", async (req, res) => {
     const claim = await findClaimForReporter(req, res);
     if (!claim) return;
     if (claim.status !== "Pending") return res.status(409).json({ message: "Only pending claims can be approved" });
-    if (claim.item.reportType !== "Found" || claim.item.status !== "Open") {
+    if (claim.item.reportType !== "Found" || claim.item.status !== "Open" || claim.item.moderationStatus === "Removed") {
       return res.status(409).json({ message: "Only open found items can have claims approved" });
     }
     if (await Claim.exists({ item: claim.item._id, status: "Approved" })) {
@@ -150,11 +150,11 @@ router.patch("/:id/return", async (req, res) => {
   try {
     let returned;
     await session.withTransaction(async () => {
-      const claim = await Claim.findById(req.params.id).populate("item", "itemName campusLocation status reportedBy").session(session);
+      const claim = await Claim.findById(req.params.id).populate("item", "itemName campusLocation status moderationStatus reportedBy").session(session);
       if (!claim) throw Object.assign(new Error("Claim not found"), { statusCode: 404 });
       if (claim.item.reportedBy.toString() !== req.user.id) throw Object.assign(new Error("Only the item reporter can manage this claim"), { statusCode: 403 });
       if (claim.status !== "Approved") throw Object.assign(new Error("Only approved claims can be marked as returned"), { statusCode: 409 });
-      if (claim.item.status !== "Open") throw Object.assign(new Error("Only claims for open items can be marked as returned"), { statusCode: 409 });
+      if (claim.item.status !== "Open" || claim.item.moderationStatus === "Removed") throw Object.assign(new Error("Only claims for visible open items can be marked as returned"), { statusCode: 409 });
       returned = await Claim.findOneAndUpdate(
         { _id: claim._id, status: "Approved" },
         { $set: { status: "Returned" } },

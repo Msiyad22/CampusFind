@@ -33,6 +33,7 @@ export default function ItemLayout({ children }) {
               {label}
             </NavLink>
           ))}
+          {user?.role === "admin" && <NavLink to="/admin" className={({ isActive }) => `items-nav-link${isActive ? " active" : ""}`}>Admin</NavLink>}
         </nav>
         <div className="items-account">
           <span>{user?.name}</span>
